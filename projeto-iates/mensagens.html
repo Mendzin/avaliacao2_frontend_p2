@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+  <head>
+    <meta charset="UTF-8" />
+    <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Luxo - Mensagens</title>
+    <link rel="shortcut icon" href="images/barco2.png" type="image/x-icon" />
+    <link rel="stylesheet" href="css/default.css" />
+    <style>
+      table#tabelaMensagens {
+        width: 100%;
+        border-collapse: collapse;
+        margin-top: 20px;
+      }
+      #tabelaMensagens th,
+      #tabelaMensagens td {
+        border: 1px solid #ccc;
+        padding: 8px;
+      }
+      #tabelaMensagens th {
+        text-align: left;
+      }
+      tr.nao-visualizada td {
+        font-weight: bold;
+      }
+      tr.visualizada td {
+        font-weight: normal;
+      }
+      .acoes button {
+        margin-right: 5px;
+      }
+    </style>
+  </head>
+
+  <body>
+    <div class="page">
+    <header>
+      <div id="title">
+        <img src="images/barco1.png" alt="ícone de barco" />
+        <div class="headtitle">
+          <h1>Luxo</h1>
+          <h2>Aluguel de iates</h2>
+        </div>
+      </div>
+
+      <nav>
+        <ul class="navmenu">
+          <li><a href="index.html">Página inicial</a></li>
+          <li><a href="aluguel.html">Aluguel de iates</a></li>
+          <li><a href="destinos.html">Destinos</a></li>
+          <li><a href="tripulacao.html">Tripulação</a></li>
+          <li><a href="contato.html">Contato</a></li>
+        </ul>
+      </nav>
+    </header>
+
+    <main>
+      <div class="pagtitle">
+        <div class="bgtitle"></div>
+        <h2>Mensagens recebidas</h2>
+      </div>
+
+      <p>Somente usuários autenticados podem visualizar as mensagens.</p>
+
+      <div class="buttons">
+        <button type="button" class="button" id="btnAtualizar">Atualizar lista</button>
+      </div>
+
+      <table id="tabelaMensagens">
+        <thead>
+          <tr>
+            <th>Nome</th>
+            <th>E-mail</th>
+            <th>Mensagem</th>
+            <th>Ações</th>
+          </tr>
+        </thead>
+        <tbody>
+          <!-- linhas preenchidas dinamicamente -->
+        </tbody>
+      </table>
+    </main>
+    </div>
+
+    <footer>
+      <p>© 2023 por Luxo aluguel de iates</p>
+    </footer>
+
+    <script src="js/jquery-3.6.4.min.js"></script>
+    <script src="js/api.js"></script>
+    <script>
+      function obterStatusMensagens() {
+        var status = localStorage.getItem("statusMensagens");
+        if (!status) {
+          return {};
+        }
+        try {
+          return JSON.parse(status);
+        } catch (e) {
+          return {};
+        }
+      }
+
+      function salvarStatusMensagens(status) {
+        localStorage.setItem("statusMensagens", JSON.stringify(status));
+      }
+
+      function montarTabelaMensagens() {
+        // garante que apenas usuário autenticado veja a página
+        var usuarioLogado = localStorage.getItem("usuarioLogado");
+        if (!usuarioLogado) {
+          alert("Acesso não autorizado. Faça login novamente.");
+          window.location.href = "admin.html";
+          return;
+        }
+
+        var mensagens = obterMensagens() || [];
+
+        // salva cópia local das mensagens
+        localStorage.setItem("mensagensRecebidas", JSON.stringify(mensagens));
+
+        var status = obterStatusMensagens();
+
+        var $tbody = $("#tabelaMensagens tbody");
+        $tbody.empty();
+
+        mensagens.forEach(function(msg, index) {
+          var idMensagem = (msg.id != null) ? msg.id : (msg.email + "_" + index);
+          if (!status[idMensagem]) {
+            status[idMensagem] = {
+              visualizada: false,
+              excluida: false
+            };
+          }
+
+          if (status[idMensagem].excluida) {
+            return; // não exibe mensagens marcadas como excluídas
+          }
+
+          var $tr = $("<tr></tr>").attr("data-id", idMensagem);
+          if (status[idMensagem].visualizada) {
+            $tr.addClass("visualizada");
+          } else {
+            $tr.addClass("nao-visualizada");
+          }
+
+          var textoMensagem = msg.mensagem || msg.msg || "";
+
+          $tr.append($("<td></td>").text(msg.nome || ""));
+          $tr.append($("<td></td>").text(msg.email || ""));
+          $tr.append($("<td></td>").text(textoMensagem));
+
+          var $tdAcoes = $('<td class="acoes"></td>');
+
+          var $btnVisualizar = $('<button type="button" class="btn-visualizar">Mensagem visualizada</button>');
+          var $btnExcluir = $('<button type="button" class="btn-excluir">Excluir mensagem</button>');
+
+          $tdAcoes.append($btnVisualizar).append($btnExcluir);
+          $tr.append($tdAcoes);
+
+          $tbody.append($tr);
+        });
+
+        // garante que qualquer alteração de status seja persistida
+        salvarStatusMensagens(status);
+      }
+
+      $(function() {
+        // carregar tabela ao abrir a página
+        montarTabelaMensagens();
+
+        $("#btnAtualizar").on("click", function() {
+          montarTabelaMensagens();
+        });
+
+        $("#tabelaMensagens").on("click", ".btn-visualizar", function() {
+          var $tr = $(this).closest("tr");
+          var idMensagem = $tr.data("id");
+
+          if (confirm("Deseja marcar esta mensagem como visualizada?")) {
+            var status = obterStatusMensagens();
+            if (!status[idMensagem]) {
+              status[idMensagem] = { visualizada: true, excluida: false };
+            } else {
+              status[idMensagem].visualizada = true;
+            }
+            salvarStatusMensagens(status);
+
+            $tr.removeClass("nao-visualizada").addClass("visualizada");
+          }
+        });
+
+        $("#tabelaMensagens").on("click", ".btn-excluir", function() {
+          var $tr = $(this).closest("tr");
+          var idMensagem = $tr.data("id");
+
+          if (confirm("Tem certeza que deseja excluir esta mensagem?")) {
+            var status = obterStatusMensagens();
+            if (!status[idMensagem]) {
+              status[idMensagem] = { visualizada: false, excluida: true };
+            } else {
+              status[idMensagem].excluida = true;
+            }
+            salvarStatusMensagens(status);
+
+            $tr.remove();
+          }
+        });
+      });
+    </script>
+  </body>
+</html>
